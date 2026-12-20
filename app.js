@@ -102,7 +102,7 @@
 
     root.append.apply(root, [
       h('div', { class: 'head' },
-        h('div', { class: 'grow' }, h('h1', { text: 'Revise' }), h('div', { class: 'hint', text: 'Revision Quest - Part 2: Log Notes' })),
+        h('div', { class: 'grow' }, h('h1', { text: 'Cognex' }), h('div', { class: 'hint', text: 'Your revision companion' })),
         h('button', { class: 'round-btn', 'aria-label': 'Settings', onclick: function () { location.hash = '#settings'; } }, icon('gear', 22))),
       RQ.bootError ? h('div', { class: 'glass pad error' }, h('div', { class: 'strong', text: 'Storage problem' }), h('div', { class: 'hint', text: RQ.bootError.message || String(RQ.bootError) })) : null,
       h('div', { class: 'glass pad' },
