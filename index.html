@@ -15687,19 +15687,36 @@ function eraseAll() {
             WIPE = true; clearTimeout(st); try { RQDB.close(); } catch (e) { }
             var ov = h('div', { class: 'wipe-ov' }, h('div', { class: 'wipe-c' }, h('div', { class: 'wipe-sp' }), h('b', { text: 'Erasing your data' }), h('span', { text: 'Just a moment.' }))); document.body.append(ov);
             var wmsg = ov.querySelector('span'), wdone = false, jobs = [];
-            function clearLS() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('rq_') === 0) localStorage.removeItem(k); }); } catch (e) { } try { sessionStorage.clear(); } catch (e) { } }
-            function delDb(n) { return new Promise(function (res) { try { var q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = function () { res(); }; } catch (e) { res(); } }); }
-            try { if (indexedDB.databases) jobs.push(indexedDB.databases().then(function (l) { return Promise.all((l || []).map(function (d) { return delDb(d.name); })); }).catch(function () { })); } catch (e) { }
-            jobs.push(delDb('RQ.db'));
+            function clearLS() {
+              Object.keys(localStorage).forEach(function (k) { if (k.indexOf('rq_') === 0) localStorage.removeItem(k); });
+              sessionStorage.clear();
+              if (Object.keys(localStorage).some(function (k) { return k.indexOf('rq_') === 0; })) throw new Error('App data remains in local storage');
+            }
+            function delDb(n) {
+              return new Promise(function (res, rej) {
+                var q;
+                try { q = indexedDB.deleteDatabase(n); } catch (e) { rej(e); return; }
+                q.onsuccess = function () { res(); };
+                q.onerror = function () { rej(q.error || new Error('Could not delete the app database')); };
+                q.onblocked = function () { wmsg.textContent = 'Waiting for other Cognex tabs to close before erasing.'; };
+              });
+            }
+            if (window.indexedDB) jobs.push(delDb('RQ.db'));
             try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () { })); } catch (e) { }
             try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () { })); } catch (e) { }
             function fin() {
-              if (wdone) return; wdone = true; clearLS(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+              if (wdone) return; wdone = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
               wmsg.textContent = 'All erased. Restarting.';
               setTimeout(function () { try { location.reload(); } catch (e) { } }, 450);
               setTimeout(function () { wmsg.textContent = 'All erased. No restart? Tap below.'; ov.firstChild.append(h('button', { class: 'btn', onclick: function () { location.reload(); } }, 'Restart the app')); }, 2600);
             }
-            Promise.all(jobs).then(fin, fin); setTimeout(fin, 3000);
+            function fail() {
+              if (wdone) return; wdone = true;
+              wmsg.textContent = 'Could not confirm that all data was erased. Reload the app and try again.';
+              var spinner = ov.querySelector('.wipe-sp'); if (spinner) spinner.remove();
+              ov.firstChild.append(h('button', { class: 'btn', onclick: function () { location.reload(); } }, 'Reload the app'));
+            }
+            Promise.all(jobs).then(function () { try { clearLS(); } catch (e) { fail(); return; } fin(); }, fail);
           }); });
         });
 }
